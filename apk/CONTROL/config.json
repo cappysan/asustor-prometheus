@@ -16,15 +16,19 @@
   },
   "adm-desktop": {
     "app": {
-      "port": 9090,
-      "protocol": "http",
-      "type": "custom",
-      "http_port": 9090,
-      "url": "/"
+      "type": "internal",
+      "js": [
+        "prometheus.js"
+      ],
+      "css": [
+        "prometheus.css"
+      ],
+      "module": "AS.ARC.apps.prometheus.main",
+      "langTag": "PROMETHEUS"
     },
     "privilege": {
-      "accessible": "users",
-      "customizable": true
+      "accessible": "administrators",
+      "customizable": false
     }
   },
   "register": {
