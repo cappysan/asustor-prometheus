@@ -28,3 +28,13 @@ scrape_configs:
       - files:
           - "grafana.d/grafana-https.yml"
     relabel_configs: *instance_relabel
+
+  - job_name: "grafana-httpx"
+    metrics_path: /metrics
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    file_sd_configs:
+      - files:
+          - "grafana.d/grafana-httpx.yml"
+    relabel_configs: *instance_relabel

@@ -9,10 +9,13 @@
 #   curl -XPOST -sSL example.com/-/reload
 #   /usr/local/AppCentral/cappysan-prometheus/CONTROL/start-stop.sh reload
 #
+# List of all the metrics
+#   curl -sSL  https://prometheus.example.com/api/v1/label/__name__/values
+#
 global:
-  scrape_interval: 15s     # Scrape interval is 15 seconds.
-  evaluation_interval: 15s # Evaluate rules every 15 seconds.
-  scrape_timeout: 10s      # scrape_timeout is set to the global default (10s).
+  scrape_interval:     15s # Set the scrape interval to every x seconds. Default is every 1 minute.
+  evaluation_interval: 15s # Evaluate rules every x seconds. The default is every 1 minute.
+  scrape_timeout:       5s
 
 storage:
   tsdb:
@@ -25,7 +28,7 @@ alerting:
   alertmanagers:
     - static_configs:
         - targets:
-          # - alertmanager:9093
+        #  - "alert-manager.example.com:9093"
 
 # Load rules once and periodically evaluate them according to the global 'evaluation_interval'.
 rule_files:

@@ -1,4 +1,3 @@
-
 ## Scrape Jobs
 
 Sample "full" configuration:
@@ -13,7 +12,7 @@ scrape_configs:
       username: 'prometheus'
       password: 'XXX'
     tls_config:
-      insecure_skip_verify: true
+      insecure_skip_verify: false
     file_sd_configs:
       - files:
         - "file_sd_configs.d/prometheus.yml"

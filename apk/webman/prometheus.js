@@ -49,9 +49,9 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                     [_S('PROMETHEUS', 'TAB_PROMETHEUS'),         'prometheus'],
                     [_S('PROMETHEUS', 'TAB_WEB_CONFIGURATION'),  'web-configuration'],
                     [_S('PROMETHEUS', 'TAB_APACHE'),             'apache'],
+                    [_S('PROMETHEUS', 'TAB_GRAFANA_JOB'), 'grafana-job'],
                     [_S('PROMETHEUS', 'TAB_NODE_EXPORTER'), 'node-exporter'],
-                    [_S('PROMETHEUS', 'TAB_PROMETHEUS_JOB'), 'prometheus-job'],
-                    [_S('PROMETHEUS', 'TAB_GRAFANA_JOB'), 'grafana-job']
+                    [_S('PROMETHEUS', 'TAB_PROMETHEUS_JOB'), 'prometheus-job']
                 ]
             }),
             hideHeaders: true,
@@ -121,6 +121,30 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         var fn         = this,
             labelWidth = 160;
 
+        var fallbackUrl = (function () {
+            var apacheEnabled = json.apache_proxy_enabled === true || json.apache_proxy_enabled === 'true';
+
+            if (apacheEnabled) {
+                var fqdn = json.apache_fqdn || json.fqdn || json.hostname || 'localhost';
+                return 'https://' + fqdn + '/';
+            }
+
+            var port = '9090';
+            var host = json.gateway_ip || json.hostname || 'localhost';
+
+            if (json.listen_address) {
+                var parts = json.listen_address.match(/^(.+):(\d+)$/);
+                if (parts) {
+                    if (parts[1] !== '0.0.0.0') { host = parts[1]; }
+                    port = parts[2];
+                }
+            }
+
+            return 'http://' + host + ':' + port + '/';
+        })();
+
+        fn.prometheusFallbackUrl = fallbackUrl;
+
         cardPanel.add(Ext.create('Ext.panel.Panel', {
             cls:        'as-page-panel app-cappysan-prometheus',
             border:     false,
@@ -132,54 +156,21 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 title:    _S('PROMETHEUS', 'SECTION_LINK'),
                 defaults: { anchor: '100%' },
                 items: [{
-                    xtype:  'fieldcontainer',
-                    layout: 'hbox',
-                    items: [{
-                        xtype:  'displayfield',
-                        itemId: 'prometheusLink',
-                        value:  (function () {
-                            if (json.web_url_override) {
-                                return '<a href="' + json.web_url_override + '" target="_blank">' + _S('PROMETHEUS', 'LINK_OPEN') + '</a>';
-                            }
-
-                            var apacheEnabled = json.apache_proxy_enabled === true || json.apache_proxy_enabled === 'true';
-
-                            if (apacheEnabled) {
-                                var fqdn = json.apache_fqdn || json.fqdn || json.hostname || 'localhost';
-                                return '<a href="https://' + fqdn + '/" target="_blank">' + _S('PROMETHEUS', 'LINK_OPEN') + '</a>';
-                            }
-
-                            var port = '9090';
-                            var host = json.gateway_ip || json.hostname || 'localhost';
-
-                            if (json.listen_address) {
-                                var parts = json.listen_address.match(/^(.+):(\d+)$/);
-                                if (parts) {
-                                    if (parts[1] !== '0.0.0.0') { host = parts[1]; }
-                                    port = parts[2];
-                                }
-                            }
-
-                            return '<a href="http://' + host + ':' + port + '/" target="_blank">' + _S('PROMETHEUS', 'LINK_OPEN') + '</a>';
-                        })(),
-                        margin: '0 10 0 0'
-                    }, {
-                        xtype:     'textfield',
-                        itemId:    'prometheusLinkOverride',
-                        emptyText: _S('PROMETHEUS', 'LINK_OVERRIDE_HINT'),
-                        flex:      1,
-                        value:     json.web_url_override || '',
-                        listeners: {
-                            change: function (field, newVal) {
-                                var linkField = fn.win.down('#prometheusLink');
-                                if (linkField) {
-                                    if (newVal) {
-                                        linkField.setValue('<a href="' + newVal + '" target="_blank">' + _S('PROMETHEUS', 'LINK_OPEN') + '</a>');
-                                    }
-                                }
-                            }
-                        }
-                    }]
+                    xtype:      'textfield',
+                    itemId:     'prometheusLinkOverride',
+                    fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LINK_OVERRIDE_LABEL')),
+                    labelWidth: labelWidth,
+                    value:      json.web_url_override || '',
+                    listeners: {
+                        change: function () { fn.updatePrometheusLink(); }
+                    }
+                }, {
+                    xtype:  'displayfield',
+                    itemId: 'prometheusLink',
+                    value:  '<a href="' + (json.web_url_override || fallbackUrl) + '" target="_blank">' + _S('PROMETHEUS', 'LINK_OPEN') + '</a>'
+                }, {
+                    xtype: 'displayfield',
+                    value: _S('PROMETHEUS', 'LINK_OVERRIDE_DESC')
                 }]
             }, {
                 xtype:    'fieldset',
@@ -249,6 +240,19 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 ]
             }]
         }));
+    },
+
+    updatePrometheusLink: function () {
+        var fn          = this,
+            linkField   = fn.win.down('#prometheusLink'),
+            urlOverride = fn.win.down('#prometheusLinkOverride');
+
+        if (!linkField) { return; }
+
+        var override = urlOverride ? urlOverride.getValue() : '',
+            url       = override || fn.prometheusFallbackUrl || 'http://localhost:9090/';
+
+        linkField.setValue('<a href="' + url + '" target="_blank">' + _S('PROMETHEUS', 'LINK_OPEN') + '</a>');
     },
 
     formatBytes: function (bytes) {
@@ -755,7 +759,7 @@ Ext.define('AS.ARC.apps.prometheus.core', {
             parentWin: fn.win,
             title:     isModify ? _S('PROMETHEUS', 'TITLE_MODIFY_TARGET') : _S('PROMETHEUS', 'TITLE_ADD_TARGET'),
             width:     600,
-            height:    240,
+            height:    300,
             iconType:  'info',
             asItems: [{
                 xtype:      'textfield',
@@ -771,9 +775,19 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 itemId:     'popupScheme',
                 labelWidth: 100,
                 width:      400,
-                store:      ['http', 'https'],
+                store:      ['http', 'https', 'httpx'],
                 editable:   false,
                 value:      isModify ? (record.get('scheme') || 'http') : 'http'
+            }, {
+                xtype:      'displayfield',
+                labelWidth: 100,
+                hideLabel:  true,
+                value:      _S('PROMETHEUS', 'DESC_NE_SCHEME_HTTPX')
+            }, {
+                xtype:      'displayfield',
+                labelWidth: 100,
+                hideLabel:  true,
+                value:      _S('PROMETHEUS', 'DESC_NE_PORT')
             }],
             fbar: [{
                 text:    _S('COMMON', 'OK'),
@@ -810,12 +824,14 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         var fn   = this,
             grid = fn.win.down('#neTargetsGrid');
 
-        var httpTargets = [], httpsTargets = [];
+        var httpTargets = [], httpsTargets = [], httpxTargets = [];
         if (grid) {
             grid.getStore().each(function (rec) {
                 var t = Ext.String.trim(rec.get('target'));
                 if (!t) { return; }
-                if (rec.get('scheme') === 'https') {
+                if (rec.get('scheme') === 'httpx') {
+                    httpxTargets.push(t);
+                } else if (rec.get('scheme') === 'https') {
                     httpsTargets.push(t);
                 } else {
                     httpTargets.push(t);
@@ -829,7 +845,8 @@ Ext.define('AS.ARC.apps.prometheus.core', {
             method: 'post',
             params: {
                 http_targets:  httpTargets.join(','),
-                https_targets: httpsTargets.join(',')
+                https_targets: httpsTargets.join(','),
+                httpx_targets: httpxTargets.join(',')
             },
             success: function () {
                 fn.win.el.unmask();
@@ -848,8 +865,8 @@ Ext.define('AS.ARC.apps.prometheus.core', {
             labelWidth = 200;
 
         var store = Ext.create('Ext.data.Store', {
-            fields:   ['target'],
-            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t }; })
+            fields:   ['target', 'scheme'],
+            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t.target, scheme: t.scheme }; })
         });
 
         var grid = Ext.create('Ext.grid.Panel', {
@@ -865,6 +882,11 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 dataIndex:    'target',
                 menuDisabled: true,
                 flex:         1
+            }, {
+                header:       _S('PROMETHEUS', 'COL_NE_SCHEME'),
+                dataIndex:    'scheme',
+                menuDisabled: true,
+                width:        80
             }],
             dockedItems: [{
                 xtype: 'toolbar',
@@ -953,32 +975,56 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         fn.promJobTargetPopup = Ext.create('AS.ARC.msgWindow', {
             parentWin: fn.win,
             title:     isModify ? _S('PROMETHEUS', 'TITLE_MODIFY_TARGET') : _S('PROMETHEUS', 'TITLE_ADD_TARGET'),
-            width:     550,
-            height:    200,
+            width:     600,
+            height:    300,
             iconType:  'info',
             asItems: [{
                 xtype:      'textfield',
                 fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_TARGET_HOST')),
                 itemId:     'promJobPopupTarget',
-                labelWidth: 60,
-                width:      250,
-                emptyText:  _S('PROMETHEUS', 'HINT_PROM_TARGET_HOST'),
+                labelWidth: 100,
+                width:      400,
+                emptyText:  _S('PROMETHEUS', 'HINT_NE_TARGET_HOST'),
                 value:      isModify ? record.get('target') : ''
+            }, {
+                xtype:      'combo',
+                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_SCHEME')),
+                itemId:     'promJobPopupScheme',
+                labelWidth: 100,
+                width:      400,
+                store:      ['http', 'https', 'httpx'],
+                editable:   false,
+                value:      isModify ? (record.get('scheme') || 'http') : 'http'
+            }, {
+                xtype:      'displayfield',
+                labelWidth: 100,
+                hideLabel:  true,
+                value:      _S('PROMETHEUS', 'DESC_NE_SCHEME_HTTPX')
+            }, {
+                xtype:      'displayfield',
+                labelWidth: 100,
+                hideLabel:  true,
+                value:      _S('PROMETHEUS', 'DESC_PROM_PORT')
             }],
             fbar: [{
                 text:    _S('COMMON', 'OK'),
                 handler: function () {
-                    var fld = fn.promJobTargetPopup.down('#promJobPopupTarget');
+                    var fld    = fn.promJobTargetPopup.down('#promJobPopupTarget');
+                    var scheme = fn.promJobTargetPopup.down('#promJobPopupScheme');
                     if (!fld) { return; }
+
                     var val = Ext.String.trim(fld.getValue());
-                    if (!val || /^https?:\/\//i.test(val) || /:\d+$/.test(val)) {
-                        fld.markInvalid(_S('PROMETHEUS', 'ERR_PROM_TARGET_FORMAT'));
+
+                    if (!val || /^https?:\/\//i.test(val)) {
+                        fld.markInvalid(_S('PROMETHEUS', 'ERR_TARGET_FORMAT'));
                         return;
                     }
+
                     if (isModify) {
                         record.set('target', val);
+                        record.set('scheme', scheme.getValue());
                     } else {
-                        store.add({ target: val });
+                        store.add({ target: val, scheme: scheme.getValue() });
                     }
                     fn.promJobTargetPopup.close();
                 }
@@ -995,11 +1041,18 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         var fn   = this,
             grid = fn.win.down('#promJobTargetsGrid');
 
-        var targets = [];
+        var httpTargets = [], httpsTargets = [], httpxTargets = [];
         if (grid) {
             grid.getStore().each(function (rec) {
                 var t = Ext.String.trim(rec.get('target'));
-                if (t) { targets.push(t); }
+                if (!t) { return; }
+                if (rec.get('scheme') === 'httpx') {
+                    httpxTargets.push(t);
+                } else if (rec.get('scheme') === 'https') {
+                    httpsTargets.push(t);
+                } else {
+                    httpTargets.push(t);
+                }
             });
         }
 
@@ -1007,7 +1060,11 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         AS.ARC.ajax({
             url:    AS.ARC.util.getApiUrlWithSid(fn.apiUrl, { act: 'set', tab: 'prometheus-job' }),
             method: 'post',
-            params: { targets: targets.join(',') },
+            params: {
+                http_targets:  httpTargets.join(','),
+                https_targets: httpsTargets.join(','),
+                httpx_targets: httpxTargets.join(',')
+            },
             success: function () {
                 fn.win.el.unmask();
                 fn.switchTab('prometheus-job');
@@ -1025,8 +1082,8 @@ Ext.define('AS.ARC.apps.prometheus.core', {
             labelWidth = 200;
 
         var store = Ext.create('Ext.data.Store', {
-            fields:   ['target'],
-            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t }; })
+            fields:   ['target', 'scheme'],
+            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t.target, scheme: t.scheme }; })
         });
 
         var grid = Ext.create('Ext.grid.Panel', {
@@ -1042,6 +1099,11 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 dataIndex:    'target',
                 menuDisabled: true,
                 flex:         1
+            }, {
+                header:       _S('PROMETHEUS', 'COL_NE_SCHEME'),
+                dataIndex:    'scheme',
+                menuDisabled: true,
+                width:        80
             }],
             dockedItems: [{
                 xtype: 'toolbar',
@@ -1130,32 +1192,56 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         fn.grafanaJobTargetPopup = Ext.create('AS.ARC.msgWindow', {
             parentWin: fn.win,
             title:     isModify ? _S('PROMETHEUS', 'TITLE_MODIFY_TARGET') : _S('PROMETHEUS', 'TITLE_ADD_TARGET'),
-            width:     550,
-            height:    200,
+            width:     600,
+            height:    300,
             iconType:  'info',
             asItems: [{
                 xtype:      'textfield',
                 fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_TARGET_HOST')),
                 itemId:     'grafanaJobPopupTarget',
-                labelWidth: 60,
-                width:      250,
-                emptyText:  _S('PROMETHEUS', 'HINT_PROM_TARGET_HOST'),
+                labelWidth: 100,
+                width:      400,
+                emptyText:  _S('PROMETHEUS', 'HINT_NE_TARGET_HOST'),
                 value:      isModify ? record.get('target') : ''
+            }, {
+                xtype:      'combo',
+                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_SCHEME')),
+                itemId:     'grafanaJobPopupScheme',
+                labelWidth: 100,
+                width:      400,
+                store:      ['http', 'https', 'httpx'],
+                editable:   false,
+                value:      isModify ? (record.get('scheme') || 'http') : 'http'
+            }, {
+                xtype:      'displayfield',
+                labelWidth: 100,
+                hideLabel:  true,
+                value:      _S('PROMETHEUS', 'DESC_NE_SCHEME_HTTPX')
+            }, {
+                xtype:      'displayfield',
+                labelWidth: 100,
+                hideLabel:  true,
+                value:      _S('PROMETHEUS', 'DESC_GRAFANA_PORT')
             }],
             fbar: [{
                 text:    _S('COMMON', 'OK'),
                 handler: function () {
-                    var fld = fn.grafanaJobTargetPopup.down('#grafanaJobPopupTarget');
+                    var fld    = fn.grafanaJobTargetPopup.down('#grafanaJobPopupTarget');
+                    var scheme = fn.grafanaJobTargetPopup.down('#grafanaJobPopupScheme');
                     if (!fld) { return; }
+
                     var val = Ext.String.trim(fld.getValue());
-                    if (!val || /^https?:\/\//i.test(val) || /:\d+$/.test(val)) {
-                        fld.markInvalid(_S('PROMETHEUS', 'ERR_PROM_TARGET_FORMAT'));
+
+                    if (!val || /^https?:\/\//i.test(val)) {
+                        fld.markInvalid(_S('PROMETHEUS', 'ERR_TARGET_FORMAT'));
                         return;
                     }
+
                     if (isModify) {
                         record.set('target', val);
+                        record.set('scheme', scheme.getValue());
                     } else {
-                        store.add({ target: val });
+                        store.add({ target: val, scheme: scheme.getValue() });
                     }
                     fn.grafanaJobTargetPopup.close();
                 }
@@ -1172,11 +1258,18 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         var fn   = this,
             grid = fn.win.down('#grafanaJobTargetsGrid');
 
-        var targets = [];
+        var httpTargets = [], httpsTargets = [], httpxTargets = [];
         if (grid) {
             grid.getStore().each(function (rec) {
                 var t = Ext.String.trim(rec.get('target'));
-                if (t) { targets.push(t); }
+                if (!t) { return; }
+                if (rec.get('scheme') === 'httpx') {
+                    httpxTargets.push(t);
+                } else if (rec.get('scheme') === 'https') {
+                    httpsTargets.push(t);
+                } else {
+                    httpTargets.push(t);
+                }
             });
         }
 
@@ -1184,7 +1277,11 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         AS.ARC.ajax({
             url:    AS.ARC.util.getApiUrlWithSid(fn.apiUrl, { act: 'set', tab: 'grafana-job' }),
             method: 'post',
-            params: { targets: targets.join(',') },
+            params: {
+                http_targets:  httpTargets.join(','),
+                https_targets: httpsTargets.join(','),
+                httpx_targets: httpxTargets.join(',')
+            },
             success: function () {
                 fn.win.el.unmask();
                 fn.switchTab('grafana-job');

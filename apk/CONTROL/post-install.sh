@@ -22,6 +22,13 @@ fi
 chown -R root:root ${APKG_PKG_DIR}
 
 
+# User
+# ====
+if ! id "${APKG_USER}" >/dev/null 2>&1; then
+  useradd -r -M -s /sbin/nologin -d ${APKG_CFG_DIR} -g ${APKG_GROUP} ${APKG_USER}
+fi
+
+
 # Download
 # ========
 APKG_TAR_FILE=/tmp/prometheus.tar.xz

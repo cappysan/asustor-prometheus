@@ -28,3 +28,13 @@ scrape_configs:
       - files:
           - "prometheus.d/prometheus-https.yml"
     relabel_configs: *instance_relabel
+
+  - job_name: "prometheus-httpx"
+    metrics_path: /metrics
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    file_sd_configs:
+      - files:
+          - "prometheus.d/prometheus-httpx.yml"
+    relabel_configs: *instance_relabel

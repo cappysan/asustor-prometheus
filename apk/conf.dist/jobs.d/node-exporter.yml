@@ -26,3 +26,13 @@ scrape_configs:
       - files:
           - "node-exporter.d/node-exporter-https.yml"
     relabel_configs: *instance_relabel
+
+  - job_name: "node-exporter-httpx"
+    metrics_path: /metrics
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    file_sd_configs:
+      - files:
+          - "node-exporter.d/node-exporter-httpx.yml"
+    relabel_configs: *instance_relabel
