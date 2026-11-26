@@ -14,8 +14,6 @@ scrape_configs:
         replacement: "${1}"
       - target_label: app
         replacement: prometheus
-      - target_label: service
-        replacement: prometheus
       - target_label: job
         replacement: prometheus
 

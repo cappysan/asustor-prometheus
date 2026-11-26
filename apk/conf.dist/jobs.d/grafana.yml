@@ -14,8 +14,6 @@ scrape_configs:
         replacement: "${1}"
       - target_label: app
         replacement: grafana
-      - target_label: service
-        replacement: grafana
       - target_label: job
         replacement: grafana
 

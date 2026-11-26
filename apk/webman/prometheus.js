@@ -49,9 +49,7 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                     [_S('PROMETHEUS', 'TAB_PROMETHEUS'),         'prometheus'],
                     [_S('PROMETHEUS', 'TAB_WEB_CONFIGURATION'),  'web-configuration'],
                     [_S('PROMETHEUS', 'TAB_APACHE'),             'apache'],
-                    [_S('PROMETHEUS', 'TAB_GRAFANA_JOB'), 'grafana-job'],
-                    [_S('PROMETHEUS', 'TAB_NODE_EXPORTER'), 'node-exporter'],
-                    [_S('PROMETHEUS', 'TAB_PROMETHEUS_JOB'), 'prometheus-job']
+                    [_S('PROMETHEUS', 'TAB_EXPORTERS'),          'exporters']
                 ]
             }),
             hideHeaders: true,
@@ -65,9 +63,7 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                         prometheus:           AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-prometheus.png'),
                         'web-configuration':  AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-configuration.png'),
                         apache:               AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-apache.png'),
-                        'node-exporter': AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-node-exporter.png'),
-                        'prometheus-job': AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-node-exporter.png'),
-                        'grafana-job':    AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-node-exporter.png')
+                        exporters:            AS.ARC.util.fixDc('/apps/cappysan-prometheus/images/icon-fn-node-exporter.png')
                     };
                     var iconUrl = icons[record.data.tabId] || icons.settings;
                     return '<div class="fn-block">' +
@@ -105,9 +101,7 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 if (tabId === 'prometheus')         { fn.renderPrometheusTab(cardPanel, json); }
                 if (tabId === 'web-configuration')  { fn.renderWebConfigurationTab(cardPanel, json); }
                 if (tabId === 'apache')             { fn.renderApacheTab(cardPanel, json); }
-                if (tabId === 'node-exporter') { fn.renderNodeExporterTab(cardPanel, json); }
-                if (tabId === 'prometheus-job') { fn.renderPrometheusJobTab(cardPanel, json); }
-                if (tabId === 'grafana-job')   { fn.renderGrafanaJobTab(cardPanel, json); }
+                if (tabId === 'exporters')          { fn.renderExportersTab(cardPanel, json); }
             },
             failure: function (json) {
                 fn.win.el.unmask();
@@ -640,27 +634,32 @@ Ext.define('AS.ARC.apps.prometheus.core', {
         });
     },
 
-    /* ── Node Exporter tab ──────────────────────────────────────────────── */
-    renderNodeExporterTab: function (cardPanel, json) {
-        var fn         = this,
-            labelWidth = 200;
+    /* ── Exporters tab ──────────────────────────────────────────────────── */
+    renderExportersTab: function (cardPanel, json) {
+        var fn = this;
 
         var store = Ext.create('Ext.data.Store', {
-            fields:   ['target', 'scheme'],
-            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t.target, scheme: t.scheme }; })
+            fields:  ['job', 'target', 'scheme'],
+            sorters: [{ property: 'job', direction: 'ASC' }],
+            data:    Ext.Array.map(json.targets || [], function (t) { return { job: t.job, target: t.target, scheme: t.scheme }; })
         });
 
         var grid = Ext.create('Ext.grid.Panel', {
-            itemId:          'neTargetsGrid',
+            itemId:          'exportersTargetsGrid',
             store:           store,
             border:          false,
-            sortableColumns: false,
-            height:          270,
+            sortableColumns: true,
+            height:          370,
             scroll:          'vertical',
             style: {
                 border: '#BBB 1px solid'
             },
             columns: [{
+                header:       _S('PROMETHEUS', 'COL_JOB_NAME'),
+                dataIndex:    'job',
+                menuDisabled: true,
+                width:        150
+            }, {
                 header:       _S('PROMETHEUS', 'COL_NE_TARGET'),
                 dataIndex:    'target',
                 menuDisabled: true,
@@ -676,18 +675,18 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 dock:  'top',
                 items: [{
                     text:    _S('PROMETHEUS', 'BTN_ADD'),
-                    handler: function () { fn.showTargetPopup('add', null, store); }
+                    handler: function () { fn.showExporterTargetPopup('add', null, store); }
                 }, {
                     text:     _S('PROMETHEUS', 'BTN_MODIFY'),
-                    itemId:   'neModifyBtn',
+                    itemId:   'exportersModifyBtn',
                     disabled: true,
                     handler: function () {
                         var sel = grid.getSelectionModel().getSelection();
-                        if (sel.length) { fn.showTargetPopup('modify', sel[0], store); }
+                        if (sel.length) { fn.showExporterTargetPopup('modify', sel[0], store); }
                     }
                 }, {
                     text:     _S('PROMETHEUS', 'BTN_DELETE'),
-                    itemId:   'neDeleteBtn',
+                    itemId:   'exportersDeleteBtn',
                     disabled: true,
                     handler: function () {
                         var sel = grid.getSelectionModel().getSelection();
@@ -698,8 +697,8 @@ Ext.define('AS.ARC.apps.prometheus.core', {
             listeners: {
                 selectionchange: function (model, sel) {
                     var has = sel.length > 0;
-                    grid.down('#neModifyBtn').setDisabled(!has);
-                    grid.down('#neDeleteBtn').setDisabled(!has);
+                    grid.down('#exportersModifyBtn').setDisabled(!has);
+                    grid.down('#exportersDeleteBtn').setDisabled(!has);
                 }
             }
         });
@@ -712,20 +711,7 @@ Ext.define('AS.ARC.apps.prometheus.core', {
             defaults:   { anchor: '100%' },
             items: [{
                 xtype:    'fieldset',
-                title:    _S('PROMETHEUS', 'SECTION_NODE_EXPORTER_SETTINGS'),
-                defaults: { anchor: '100%', msgTarget: AS.ARC.config.msgTarget },
-                items: [{
-                    xtype: 'displayfield',
-                    value: _S('PROMETHEUS', 'NOTICE_NODE_EXPORTER_JOB')
-                }, {
-                    xtype:      'displayfield',
-                    fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_JOB_NAME')),
-                    labelWidth: labelWidth,
-                    value:      'node-exporter'
-                }]
-            }, {
-                xtype:    'fieldset',
-                title:    _S('PROMETHEUS', 'SECTION_NODE_EXPORTER_TARGETS'),
+                title:    _S('PROMETHEUS', 'SECTION_TARGETS'),
                 defaults: { anchor: '100%' },
                 items:    [grid]
             }],
@@ -744,24 +730,32 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                     {
                         xtype:   'button',
                         text:    _S('COMMON', 'APPLY'),
-                        handler: function () { fn.saveNodeExporterTab(); }
+                        handler: function () { fn.saveExportersTab(); }
                     }
                 ]
             }]
         }));
     },
 
-    showTargetPopup: function (mode, record, store) {
+    showExporterTargetPopup: function (mode, record, store) {
         var fn       = this,
             isModify = (mode === 'modify');
 
-        fn.targetPopup = Ext.create('AS.ARC.msgWindow', {
+        fn.exporterTargetPopup = Ext.create('AS.ARC.msgWindow', {
             parentWin: fn.win,
             title:     isModify ? _S('PROMETHEUS', 'TITLE_MODIFY_TARGET') : _S('PROMETHEUS', 'TITLE_ADD_TARGET'),
             width:     600,
-            height:    300,
+            height:    320,
             iconType:  'info',
             asItems: [{
+                xtype:      'textfield',
+                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_JOB_NAME')),
+                itemId:     'popupJob',
+                labelWidth: 100,
+                width:      400,
+                emptyText:  _S('PROMETHEUS', 'HINT_JOB_NAME'),
+                value:      isModify ? record.get('job') : ''
+            }, {
                 xtype:      'textfield',
                 fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_TARGET_HOST')),
                 itemId:     'popupTarget',
@@ -783,508 +777,70 @@ Ext.define('AS.ARC.apps.prometheus.core', {
                 labelWidth: 100,
                 hideLabel:  true,
                 value:      _S('PROMETHEUS', 'DESC_NE_SCHEME_HTTPX')
-            }, {
-                xtype:      'displayfield',
-                labelWidth: 100,
-                hideLabel:  true,
-                value:      _S('PROMETHEUS', 'DESC_NE_PORT')
             }],
             fbar: [{
                 text:    _S('COMMON', 'OK'),
                 handler: function () {
-                    var fld    = fn.targetPopup.down('#popupTarget');
-                    var scheme = fn.targetPopup.down('#popupScheme');
-                    if (!fld) { return; }
+                    var jobFld = fn.exporterTargetPopup.down('#popupJob');
+                    var fld    = fn.exporterTargetPopup.down('#popupTarget');
+                    var scheme = fn.exporterTargetPopup.down('#popupScheme');
+                    if (!jobFld || !fld) { return; }
 
+                    var job = Ext.String.trim(jobFld.getValue());
                     var val = Ext.String.trim(fld.getValue());
+                    var ok  = true;
 
-                    if (!val || /^https?:\/\//i.test(val)) {
-                        fld.markInvalid(_S('PROMETHEUS', 'ERR_TARGET_FORMAT'));
-                        return;
+                    if (!/^[a-z0-9_-]+$/.test(job)) {
+                        jobFld.markInvalid(_S('PROMETHEUS', 'ERR_JOB_NAME'));
+                        ok = false;
                     }
+                    if (!val || /\s/.test(val) || /^https?:\/\//i.test(val)) {
+                        fld.markInvalid(_S('PROMETHEUS', 'ERR_TARGET_FORMAT'));
+                        ok = false;
+                    }
+                    if (!ok) { return; }
 
                     if (isModify) {
+                        record.set('job', job);
                         record.set('target', val);
                         record.set('scheme', scheme.getValue());
                     } else {
-                        store.add({ target: val, scheme: scheme.getValue() });
+                        store.add({ job: job, target: val, scheme: scheme.getValue() });
                     }
-                    fn.targetPopup.close();
+                    fn.exporterTargetPopup.close();
                 }
             }, {
                 text:    _S('COMMON', 'CANCEL'),
-                handler: function () { fn.targetPopup.close(); }
+                handler: function () { fn.exporterTargetPopup.close(); }
             }]
         });
 
-        fn.targetPopup.show();
+        fn.exporterTargetPopup.show();
     },
 
-    saveNodeExporterTab: function () {
-        var fn   = this,
-            grid = fn.win.down('#neTargetsGrid');
+    saveExportersTab: function () {
+        var fn      = this,
+            grid    = fn.win.down('#exportersTargetsGrid'),
+            targets = [];
 
-        var httpTargets = [], httpsTargets = [], httpxTargets = [];
         if (grid) {
             grid.getStore().each(function (rec) {
                 var t = Ext.String.trim(rec.get('target'));
                 if (!t) { return; }
-                if (rec.get('scheme') === 'httpx') {
-                    httpxTargets.push(t);
-                } else if (rec.get('scheme') === 'https') {
-                    httpsTargets.push(t);
-                } else {
-                    httpTargets.push(t);
-                }
+                targets.push({ job: rec.get('job'), target: t, scheme: rec.get('scheme') || 'http' });
             });
         }
 
         fn.win.el.mask(_S('COMMON', 'APPLYING'));
         AS.ARC.ajax({
-            url:    AS.ARC.util.getApiUrlWithSid(fn.apiUrl, { act: 'set', tab: 'node-exporter' }),
+            url:    AS.ARC.util.getApiUrlWithSid(fn.apiUrl, { act: 'set', tab: 'exporters' }),
             method: 'post',
             params: {
-                http_targets:  httpTargets.join(','),
-                https_targets: httpsTargets.join(','),
-                httpx_targets: httpxTargets.join(',')
+                targets: Ext.encode(targets)
             },
             success: function () {
                 fn.win.el.unmask();
-                fn.switchTab('node-exporter');
-            },
-            failure: function (json) {
-                fn.win.el.unmask();
-                AS.ARC.util.showMsgWindow({ 5000: _S('COMMON', 'SESSION_TIMEOUT') }, json, fn.win);
-            }
-        });
-    },
-
-    /* ── Prometheus job tab ──────────────────────────────────────────────── */
-    renderPrometheusJobTab: function (cardPanel, json) {
-        var fn         = this,
-            labelWidth = 200;
-
-        var store = Ext.create('Ext.data.Store', {
-            fields:   ['target', 'scheme'],
-            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t.target, scheme: t.scheme }; })
-        });
-
-        var grid = Ext.create('Ext.grid.Panel', {
-            itemId:          'promJobTargetsGrid',
-            store:           store,
-            border:          false,
-            sortableColumns: false,
-            height:          270,
-            scroll:          'vertical',
-            style: { border: '#BBB 1px solid' },
-            columns: [{
-                header:       _S('PROMETHEUS', 'COL_NE_TARGET'),
-                dataIndex:    'target',
-                menuDisabled: true,
-                flex:         1
-            }, {
-                header:       _S('PROMETHEUS', 'COL_NE_SCHEME'),
-                dataIndex:    'scheme',
-                menuDisabled: true,
-                width:        80
-            }],
-            dockedItems: [{
-                xtype: 'toolbar',
-                dock:  'top',
-                items: [{
-                    text:    _S('PROMETHEUS', 'BTN_ADD'),
-                    handler: function () { fn.showPrometheusJobTargetPopup('add', null, store); }
-                }, {
-                    text:     _S('PROMETHEUS', 'BTN_MODIFY'),
-                    itemId:   'promJobModifyBtn',
-                    disabled: true,
-                    handler: function () {
-                        var sel = grid.getSelectionModel().getSelection();
-                        if (sel.length) { fn.showPrometheusJobTargetPopup('modify', sel[0], store); }
-                    }
-                }, {
-                    text:     _S('PROMETHEUS', 'BTN_DELETE'),
-                    itemId:   'promJobDeleteBtn',
-                    disabled: true,
-                    handler: function () {
-                        var sel = grid.getSelectionModel().getSelection();
-                        if (sel.length) { store.remove(sel); }
-                    }
-                }]
-            }],
-            listeners: {
-                selectionchange: function (model, sel) {
-                    var has = sel.length > 0;
-                    grid.down('#promJobModifyBtn').setDisabled(!has);
-                    grid.down('#promJobDeleteBtn').setDisabled(!has);
-                }
-            }
-        });
-
-        cardPanel.add(Ext.create('Ext.panel.Panel', {
-            cls:        'as-page-panel app-cappysan-prometheus',
-            border:     false,
-            layout:     'anchor',
-            autoScroll: true,
-            defaults:   { anchor: '100%' },
-            items: [{
-                xtype:    'fieldset',
-                title:    _S('PROMETHEUS', 'SECTION_NODE_EXPORTER_SETTINGS'),
-                defaults: { anchor: '100%', msgTarget: AS.ARC.config.msgTarget },
-                items: [{
-                    xtype: 'displayfield',
-                    value: _S('PROMETHEUS', 'NOTICE_PROMETHEUS_JOB')
-                }, {
-                    xtype:      'displayfield',
-                    fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_JOB_NAME')),
-                    labelWidth: labelWidth,
-                    value:      'prometheus'
-                }]
-            }, {
-                xtype:    'fieldset',
-                title:    _S('PROMETHEUS', 'SECTION_NODE_EXPORTER_TARGETS'),
-                defaults: { anchor: '100%' },
-                items:    [grid]
-            }],
-            dockedItems: [{
-                xtype: 'toolbar',
-                dock:  'bottom',
-                ui:    'footer',
-                items: [
-                    { xtype: 'component', flex: 1 },
-                    {
-                        xtype:   'button',
-                        text:    _S('PROMETHEUS', 'BTN_RELOAD'),
-                        cls:     'prometheus-btn-white',
-                        handler: function () { fn.reloadDaemon(); }
-                    },
-                    {
-                        xtype:   'button',
-                        text:    _S('COMMON', 'APPLY'),
-                        handler: function () { fn.savePrometheusJobTab(); }
-                    }
-                ]
-            }]
-        }));
-    },
-
-    showPrometheusJobTargetPopup: function (mode, record, store) {
-        var fn       = this,
-            isModify = (mode === 'modify');
-
-        fn.promJobTargetPopup = Ext.create('AS.ARC.msgWindow', {
-            parentWin: fn.win,
-            title:     isModify ? _S('PROMETHEUS', 'TITLE_MODIFY_TARGET') : _S('PROMETHEUS', 'TITLE_ADD_TARGET'),
-            width:     600,
-            height:    300,
-            iconType:  'info',
-            asItems: [{
-                xtype:      'textfield',
-                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_TARGET_HOST')),
-                itemId:     'promJobPopupTarget',
-                labelWidth: 100,
-                width:      400,
-                emptyText:  _S('PROMETHEUS', 'HINT_NE_TARGET_HOST'),
-                value:      isModify ? record.get('target') : ''
-            }, {
-                xtype:      'combo',
-                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_SCHEME')),
-                itemId:     'promJobPopupScheme',
-                labelWidth: 100,
-                width:      400,
-                store:      ['http', 'https', 'httpx'],
-                editable:   false,
-                value:      isModify ? (record.get('scheme') || 'http') : 'http'
-            }, {
-                xtype:      'displayfield',
-                labelWidth: 100,
-                hideLabel:  true,
-                value:      _S('PROMETHEUS', 'DESC_NE_SCHEME_HTTPX')
-            }, {
-                xtype:      'displayfield',
-                labelWidth: 100,
-                hideLabel:  true,
-                value:      _S('PROMETHEUS', 'DESC_PROM_PORT')
-            }],
-            fbar: [{
-                text:    _S('COMMON', 'OK'),
-                handler: function () {
-                    var fld    = fn.promJobTargetPopup.down('#promJobPopupTarget');
-                    var scheme = fn.promJobTargetPopup.down('#promJobPopupScheme');
-                    if (!fld) { return; }
-
-                    var val = Ext.String.trim(fld.getValue());
-
-                    if (!val || /^https?:\/\//i.test(val)) {
-                        fld.markInvalid(_S('PROMETHEUS', 'ERR_TARGET_FORMAT'));
-                        return;
-                    }
-
-                    if (isModify) {
-                        record.set('target', val);
-                        record.set('scheme', scheme.getValue());
-                    } else {
-                        store.add({ target: val, scheme: scheme.getValue() });
-                    }
-                    fn.promJobTargetPopup.close();
-                }
-            }, {
-                text:    _S('COMMON', 'CANCEL'),
-                handler: function () { fn.promJobTargetPopup.close(); }
-            }]
-        });
-
-        fn.promJobTargetPopup.show();
-    },
-
-    savePrometheusJobTab: function () {
-        var fn   = this,
-            grid = fn.win.down('#promJobTargetsGrid');
-
-        var httpTargets = [], httpsTargets = [], httpxTargets = [];
-        if (grid) {
-            grid.getStore().each(function (rec) {
-                var t = Ext.String.trim(rec.get('target'));
-                if (!t) { return; }
-                if (rec.get('scheme') === 'httpx') {
-                    httpxTargets.push(t);
-                } else if (rec.get('scheme') === 'https') {
-                    httpsTargets.push(t);
-                } else {
-                    httpTargets.push(t);
-                }
-            });
-        }
-
-        fn.win.el.mask(_S('COMMON', 'APPLYING'));
-        AS.ARC.ajax({
-            url:    AS.ARC.util.getApiUrlWithSid(fn.apiUrl, { act: 'set', tab: 'prometheus-job' }),
-            method: 'post',
-            params: {
-                http_targets:  httpTargets.join(','),
-                https_targets: httpsTargets.join(','),
-                httpx_targets: httpxTargets.join(',')
-            },
-            success: function () {
-                fn.win.el.unmask();
-                fn.switchTab('prometheus-job');
-            },
-            failure: function (json) {
-                fn.win.el.unmask();
-                AS.ARC.util.showMsgWindow({ 5000: _S('COMMON', 'SESSION_TIMEOUT') }, json, fn.win);
-            }
-        });
-    },
-
-    /* ── Grafana job tab ─────────────────────────────────────────────────── */
-    renderGrafanaJobTab: function (cardPanel, json) {
-        var fn         = this,
-            labelWidth = 200;
-
-        var store = Ext.create('Ext.data.Store', {
-            fields:   ['target', 'scheme'],
-            data:     Ext.Array.map(json.targets || [], function (t) { return { target: t.target, scheme: t.scheme }; })
-        });
-
-        var grid = Ext.create('Ext.grid.Panel', {
-            itemId:          'grafanaJobTargetsGrid',
-            store:           store,
-            border:          false,
-            sortableColumns: false,
-            height:          270,
-            scroll:          'vertical',
-            style: { border: '#BBB 1px solid' },
-            columns: [{
-                header:       _S('PROMETHEUS', 'COL_NE_TARGET'),
-                dataIndex:    'target',
-                menuDisabled: true,
-                flex:         1
-            }, {
-                header:       _S('PROMETHEUS', 'COL_NE_SCHEME'),
-                dataIndex:    'scheme',
-                menuDisabled: true,
-                width:        80
-            }],
-            dockedItems: [{
-                xtype: 'toolbar',
-                dock:  'top',
-                items: [{
-                    text:    _S('PROMETHEUS', 'BTN_ADD'),
-                    handler: function () { fn.showGrafanaJobTargetPopup('add', null, store); }
-                }, {
-                    text:     _S('PROMETHEUS', 'BTN_MODIFY'),
-                    itemId:   'grafanaJobModifyBtn',
-                    disabled: true,
-                    handler: function () {
-                        var sel = grid.getSelectionModel().getSelection();
-                        if (sel.length) { fn.showGrafanaJobTargetPopup('modify', sel[0], store); }
-                    }
-                }, {
-                    text:     _S('PROMETHEUS', 'BTN_DELETE'),
-                    itemId:   'grafanaJobDeleteBtn',
-                    disabled: true,
-                    handler: function () {
-                        var sel = grid.getSelectionModel().getSelection();
-                        if (sel.length) { store.remove(sel); }
-                    }
-                }]
-            }],
-            listeners: {
-                selectionchange: function (model, sel) {
-                    var has = sel.length > 0;
-                    grid.down('#grafanaJobModifyBtn').setDisabled(!has);
-                    grid.down('#grafanaJobDeleteBtn').setDisabled(!has);
-                }
-            }
-        });
-
-        cardPanel.add(Ext.create('Ext.panel.Panel', {
-            cls:        'as-page-panel app-cappysan-prometheus',
-            border:     false,
-            layout:     'anchor',
-            autoScroll: true,
-            defaults:   { anchor: '100%' },
-            items: [{
-                xtype:    'fieldset',
-                title:    _S('PROMETHEUS', 'SECTION_NODE_EXPORTER_SETTINGS'),
-                defaults: { anchor: '100%', msgTarget: AS.ARC.config.msgTarget },
-                items: [{
-                    xtype: 'displayfield',
-                    value: _S('PROMETHEUS', 'NOTICE_GRAFANA_JOB')
-                }, {
-                    xtype:      'displayfield',
-                    fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_JOB_NAME')),
-                    labelWidth: labelWidth,
-                    value:      'grafana'
-                }]
-            }, {
-                xtype:    'fieldset',
-                title:    _S('PROMETHEUS', 'SECTION_NODE_EXPORTER_TARGETS'),
-                defaults: { anchor: '100%' },
-                items:    [grid]
-            }],
-            dockedItems: [{
-                xtype: 'toolbar',
-                dock:  'bottom',
-                ui:    'footer',
-                items: [
-                    { xtype: 'component', flex: 1 },
-                    {
-                        xtype:   'button',
-                        text:    _S('PROMETHEUS', 'BTN_RELOAD'),
-                        cls:     'prometheus-btn-white',
-                        handler: function () { fn.reloadDaemon(); }
-                    },
-                    {
-                        xtype:   'button',
-                        text:    _S('COMMON', 'APPLY'),
-                        handler: function () { fn.saveGrafanaJobTab(); }
-                    }
-                ]
-            }]
-        }));
-    },
-
-    showGrafanaJobTargetPopup: function (mode, record, store) {
-        var fn       = this,
-            isModify = (mode === 'modify');
-
-        fn.grafanaJobTargetPopup = Ext.create('AS.ARC.msgWindow', {
-            parentWin: fn.win,
-            title:     isModify ? _S('PROMETHEUS', 'TITLE_MODIFY_TARGET') : _S('PROMETHEUS', 'TITLE_ADD_TARGET'),
-            width:     600,
-            height:    300,
-            iconType:  'info',
-            asItems: [{
-                xtype:      'textfield',
-                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_TARGET_HOST')),
-                itemId:     'grafanaJobPopupTarget',
-                labelWidth: 100,
-                width:      400,
-                emptyText:  _S('PROMETHEUS', 'HINT_NE_TARGET_HOST'),
-                value:      isModify ? record.get('target') : ''
-            }, {
-                xtype:      'combo',
-                fieldLabel: AS.ARC.util.fontToBold(_S('PROMETHEUS', 'LABEL_NE_SCHEME')),
-                itemId:     'grafanaJobPopupScheme',
-                labelWidth: 100,
-                width:      400,
-                store:      ['http', 'https', 'httpx'],
-                editable:   false,
-                value:      isModify ? (record.get('scheme') || 'http') : 'http'
-            }, {
-                xtype:      'displayfield',
-                labelWidth: 100,
-                hideLabel:  true,
-                value:      _S('PROMETHEUS', 'DESC_NE_SCHEME_HTTPX')
-            }, {
-                xtype:      'displayfield',
-                labelWidth: 100,
-                hideLabel:  true,
-                value:      _S('PROMETHEUS', 'DESC_GRAFANA_PORT')
-            }],
-            fbar: [{
-                text:    _S('COMMON', 'OK'),
-                handler: function () {
-                    var fld    = fn.grafanaJobTargetPopup.down('#grafanaJobPopupTarget');
-                    var scheme = fn.grafanaJobTargetPopup.down('#grafanaJobPopupScheme');
-                    if (!fld) { return; }
-
-                    var val = Ext.String.trim(fld.getValue());
-
-                    if (!val || /^https?:\/\//i.test(val)) {
-                        fld.markInvalid(_S('PROMETHEUS', 'ERR_TARGET_FORMAT'));
-                        return;
-                    }
-
-                    if (isModify) {
-                        record.set('target', val);
-                        record.set('scheme', scheme.getValue());
-                    } else {
-                        store.add({ target: val, scheme: scheme.getValue() });
-                    }
-                    fn.grafanaJobTargetPopup.close();
-                }
-            }, {
-                text:    _S('COMMON', 'CANCEL'),
-                handler: function () { fn.grafanaJobTargetPopup.close(); }
-            }]
-        });
-
-        fn.grafanaJobTargetPopup.show();
-    },
-
-    saveGrafanaJobTab: function () {
-        var fn   = this,
-            grid = fn.win.down('#grafanaJobTargetsGrid');
-
-        var httpTargets = [], httpsTargets = [], httpxTargets = [];
-        if (grid) {
-            grid.getStore().each(function (rec) {
-                var t = Ext.String.trim(rec.get('target'));
-                if (!t) { return; }
-                if (rec.get('scheme') === 'httpx') {
-                    httpxTargets.push(t);
-                } else if (rec.get('scheme') === 'https') {
-                    httpsTargets.push(t);
-                } else {
-                    httpTargets.push(t);
-                }
-            });
-        }
-
-        fn.win.el.mask(_S('COMMON', 'APPLYING'));
-        AS.ARC.ajax({
-            url:    AS.ARC.util.getApiUrlWithSid(fn.apiUrl, { act: 'set', tab: 'grafana-job' }),
-            method: 'post',
-            params: {
-                http_targets:  httpTargets.join(','),
-                https_targets: httpsTargets.join(','),
-                httpx_targets: httpxTargets.join(',')
-            },
-            success: function () {
-                fn.win.el.unmask();
-                fn.switchTab('grafana-job');
+                fn.switchTab('exporters');
             },
             failure: function (json) {
                 fn.win.el.unmask();

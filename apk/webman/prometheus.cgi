@@ -22,20 +22,50 @@ APACHE_CONF_ENABLED = os.path.join(APACHE_SITES_ENABLED, 'prometheus.conf')
 APACHE_TEMPLATE = '/usr/local/AppCentral/cappysan-prometheus/CONTROL/apache.conf'
 APACHE_START_STOP = '/usr/local/AppCentral/cappysan-apache/CONTROL/start-stop.sh'
 
-NODE_EXPORTER_D = os.path.join(CFG_DIR, 'jobs.d', 'node-exporter.d')
-NODE_EXPORTER_HTTP = os.path.join(NODE_EXPORTER_D, 'node-exporter-http.yml')
-NODE_EXPORTER_HTTPS = os.path.join(NODE_EXPORTER_D, 'node-exporter-https.yml')
-NODE_EXPORTER_HTTPX = os.path.join(NODE_EXPORTER_D, 'node-exporter-httpx.yml')
+JOBS_D = os.path.join(CFG_DIR, 'jobs.d')
+JOB_NAME_RE = re.compile(r'^[a-z0-9_-]+$')
+SCHEMES = ('http', 'https', 'httpx')
 
-PROM_JOB_D = os.path.join(CFG_DIR, 'jobs.d', 'prometheus.d')
-PROM_JOB_HTTP = os.path.join(PROM_JOB_D, 'prometheus-http.yml')
-PROM_JOB_HTTPS = os.path.join(PROM_JOB_D, 'prometheus-https.yml')
-PROM_JOB_HTTPX = os.path.join(PROM_JOB_D, 'prometheus-httpx.yml')
+# Scrape configuration written to jobs.d/<job>.yml when a new job is added.
+# Targets are read from jobs.d/<job>.d/<job>-<scheme>.yml.
+JOB_TEMPLATE = """---
+scrape_configs:
+  - job_name: "@JOB@-http"
+    metrics_path: /metrics
+    scheme: http
+    file_sd_configs:
+      - files:
+          - "@JOB@.d/@JOB@-http.yml"
+    relabel_configs: &instance_relabel
+      - source_labels: [__address__]
+        target_label: instance
+        regex: "([^:]+)(:[0-9]+)?"
+        replacement: "${1}"
+      - target_label: app
+        replacement: @JOB@
+      - target_label: job
+        replacement: @JOB@
 
-GRAFANA_JOB_D = os.path.join(CFG_DIR, 'jobs.d', 'grafana.d')
-GRAFANA_JOB_HTTP = os.path.join(GRAFANA_JOB_D, 'grafana-http.yml')
-GRAFANA_JOB_HTTPS = os.path.join(GRAFANA_JOB_D, 'grafana-https.yml')
-GRAFANA_JOB_HTTPX = os.path.join(GRAFANA_JOB_D, 'grafana-httpx.yml')
+  - job_name: "@JOB@-https"
+    metrics_path: /metrics
+    scheme: https
+    tls_config:
+      insecure_skip_verify: false
+    file_sd_configs:
+      - files:
+          - "@JOB@.d/@JOB@-https.yml"
+    relabel_configs: *instance_relabel
+
+  - job_name: "@JOB@-httpx"
+    metrics_path: /metrics
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
+    file_sd_configs:
+      - files:
+          - "@JOB@.d/@JOB@-httpx.yml"
+    relabel_configs: *instance_relabel
+"""
 
 START_STOP = '/usr/local/AppCentral/cappysan-prometheus/CONTROL/start-stop.sh'
 
@@ -83,8 +113,17 @@ def read_env(path):
     return data
 
 
-def write_targets(path, raw):
-    targets = [t.strip() for t in raw.split(',') if t.strip()]
+def give_to_prometheus(path):
+    """Give a new file or folder the owner of the configuration folder,
+    so that the prometheus daemon can read it."""
+    try:
+        st = os.stat(CFG_DIR)
+        os.chown(path, st.st_uid, st.st_gid)
+    except Exception:
+        pass
+
+
+def write_targets(path, targets):
     out = ['---\n', '- targets:\n']
     for t in targets:
         out.append('    - "%s"\n' % t)
@@ -94,6 +133,7 @@ def write_targets(path, raw):
         os.chmod(path, 0o640)
     except Exception:
         pass
+    give_to_prometheus(path)
 
 
 def parse_targets(path, scheme=None):
@@ -248,30 +288,37 @@ def get_apache():
     }
 
 
-def get_node_exporter():
-    targets = (
-        parse_targets(NODE_EXPORTER_HTTP, 'http')
-        + parse_targets(NODE_EXPORTER_HTTPS, 'https')
-        + parse_targets(NODE_EXPORTER_HTTPX, 'httpx')
+def job_paths(job):
+    job_d = os.path.join(JOBS_D, job + '.d')
+    return (
+        os.path.join(JOBS_D, job + '.yml'),
+        job_d,
+        {scheme: os.path.join(job_d, '%s-%s.yml' % (job, scheme)) for scheme in SCHEMES},
     )
-    return {'success': True, 'targets': targets}
 
 
-def get_prometheus_job():
-    targets = (
-        parse_targets(PROM_JOB_HTTP, 'http')
-        + parse_targets(PROM_JOB_HTTPS, 'https')
-        + parse_targets(PROM_JOB_HTTPX, 'httpx')
-    )
-    return {'success': True, 'targets': targets}
+def list_jobs():
+    """Jobs managed by the Exporters tab: jobs.d/<job>.yml with a jobs.d/<job>.d/ folder."""
+    jobs = []
+    try:
+        for name in sorted(os.listdir(JOBS_D)):
+            if not name.endswith('.yml'):
+                continue
+            job = name[:-len('.yml')]
+            if JOB_NAME_RE.match(job) and os.path.isdir(os.path.join(JOBS_D, job + '.d')):
+                jobs.append(job)
+    except Exception:
+        pass
+    return jobs
 
 
-def get_grafana_job():
-    targets = (
-        parse_targets(GRAFANA_JOB_HTTP, 'http')
-        + parse_targets(GRAFANA_JOB_HTTPS, 'https')
-        + parse_targets(GRAFANA_JOB_HTTPX, 'httpx')
-    )
+def get_exporters():
+    targets = []
+    for job in list_jobs():
+        _, _, files = job_paths(job)
+        for scheme in SCHEMES:
+            for target in parse_targets(files[scheme]):
+                targets.append({'job': job, 'target': target, 'scheme': scheme})
     return {'success': True, 'targets': targets}
 
 
@@ -478,27 +525,44 @@ def set_apache(params):
     return {'success': True}
 
 
-def set_node_exporter(params):
-    os.makedirs(NODE_EXPORTER_D, exist_ok=True)
-    write_targets(NODE_EXPORTER_HTTP, param(params, 'http_targets'))
-    write_targets(NODE_EXPORTER_HTTPS, param(params, 'https_targets'))
-    write_targets(NODE_EXPORTER_HTTPX, param(params, 'httpx_targets'))
-    return {'success': True}
+def set_exporters(params):
+    try:
+        rows = json.loads(param(params, 'targets') or '[]')
+    except ValueError:
+        return {'success': False, 'error_msg': 'Invalid targets'}
 
+    grouped = {}
+    for row in rows:
+        job = str(row.get('job', '')).strip().lower()
+        target = str(row.get('target', '')).strip()
+        scheme = str(row.get('scheme', '')).strip()
 
-def set_prometheus_job(params):
-    os.makedirs(PROM_JOB_D, exist_ok=True)
-    write_targets(PROM_JOB_HTTP, param(params, 'http_targets'))
-    write_targets(PROM_JOB_HTTPS, param(params, 'https_targets'))
-    write_targets(PROM_JOB_HTTPX, param(params, 'httpx_targets'))
-    return {'success': True}
+        if not JOB_NAME_RE.match(job):
+            return {'success': False, 'error_msg': 'Invalid job name: %s' % job}
+        if not target or re.search(r'[\s"\'\\]', target) or re.match(r'^https?://', target, re.IGNORECASE):
+            return {'success': False, 'error_msg': 'Invalid target: %s' % target}
+        if scheme not in SCHEMES:
+            return {'success': False, 'error_msg': 'Invalid scheme: %s' % scheme}
 
+        grouped.setdefault(job, {s: [] for s in SCHEMES})[scheme].append(target)
 
-def set_grafana_job(params):
-    os.makedirs(GRAFANA_JOB_D, exist_ok=True)
-    write_targets(GRAFANA_JOB_HTTP, param(params, 'http_targets'))
-    write_targets(GRAFANA_JOB_HTTPS, param(params, 'https_targets'))
-    write_targets(GRAFANA_JOB_HTTPX, param(params, 'httpx_targets'))
+    # Jobs without targets anymore keep their files, with empty target lists.
+    for job in set(list_jobs()) | set(grouped):
+        job_yml, job_d, files = job_paths(job)
+        os.makedirs(job_d, exist_ok=True)
+        give_to_prometheus(job_d)
+        if not os.path.isfile(job_yml):
+            with open(job_yml, 'w') as f:
+                f.write(JOB_TEMPLATE.replace('@JOB@', job))
+            try:
+                os.chmod(job_yml, 0o640)
+            except Exception:
+                pass
+        give_to_prometheus(job_yml)
+        targets = grouped.get(job, {s: [] for s in SCHEMES})
+        for scheme in SCHEMES:
+            write_targets(files[scheme], targets[scheme])
+
     return {'success': True}
 
 
@@ -517,9 +581,7 @@ GET_HANDLERS = {
     'prometheus': get_prometheus,
     'web-configuration': get_web_configuration,
     'apache': get_apache,
-    'node-exporter': get_node_exporter,
-    'prometheus-job': get_prometheus_job,
-    'grafana-job': get_grafana_job,
+    'exporters': get_exporters,
 }
 
 SET_HANDLERS = {
@@ -527,9 +589,7 @@ SET_HANDLERS = {
     'prometheus': set_prometheus,
     'web-configuration': set_web_configuration,
     'apache': set_apache,
-    'node-exporter': set_node_exporter,
-    'prometheus-job': set_prometheus_job,
-    'grafana-job': set_grafana_job,
+    'exporters': set_exporters,
 }
 
 
