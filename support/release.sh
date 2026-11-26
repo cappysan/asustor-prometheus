@@ -290,4 +290,4 @@ info "Done: $(version)"
 
 step_wordpress
 echo "  Date: " $(date)
-echo 
+echo
