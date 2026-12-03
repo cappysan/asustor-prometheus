@@ -10,7 +10,7 @@
     "maintainer": "Cappysan",
     "name": "Prometheus",
     "package": "cappysan-prometheus",
-    "version": "3.16.0-r113",
+    "version": "3.16.0-r114",
     "developer": "Cappysan",
     "website": "https://asustor.cappysan.dev"
   },

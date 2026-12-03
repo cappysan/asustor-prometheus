@@ -27,7 +27,7 @@ answers:
   - has_precommit_nitpick: False
 
   - license: "MIT"
-  - version: "3.16.0-r113"
+  - version: "3.16.0-r114"
   - version_style: "semver-rev"
   - copyright_string: "Cappysan, Julien Lecomte, and contributors"
 
