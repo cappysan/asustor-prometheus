@@ -7,45 +7,50 @@ cd ${APKG_PKG_DIR:-/nonexistent} || exit 1
 . ${APKG_PKG_DIR}/env
 
 
-# Folders
-# =======
-mkdir -p "${STORAGE_TSDB_PATH}"
+# Configuration
+# =============
+# etc/, written in the package folder from prometheus.yml.dist, web.yml.dist,
+# alerts.d/ and the settings of the ADM application (/usr/etc/cappysan.conf,
+# sections [PROMETHEUS] and [PROMETHEUS:TARGETS]), cf: CONTROL/settings.py
+/usr/local/bin/python3 ${APKG_PKG_DIR}/CONTROL/settings.py secure
+/usr/local/bin/python3 ${APKG_PKG_DIR}/CONTROL/settings.py write || {
+  logger "[${WHAT}] Error: could not write the configuration."
+  exit 1
+}
+. ${APKG_PKG_DIR}/etc/env
+
+
+# Data
+# ====
+# <storage_volume>/.@cappysan-prometheus/data, never removed
+mkdir -p "${STORAGE_TSDB_PATH}" || exit 1
+chown -R ${APKG_USER}:${APKG_GROUP} "${STORAGE_TSDB_PATH}"
 
 
 # Binaries
 # ========
 # promtool isn't correctly linked during install since the file does not exist, fix that.
 # A prometheus configuration can be checked with the following command:
-#   promtool check config /share/Configuration/prometheus/prometheus.yml
+#   promtool check config /usr/local/AppCentral/cappysan-prometheus/etc/prometheus.yml
 ln -sf -T /usr/local/AppCentral/cappysan-prometheus/promtool /usr/local/bin/promtool
 
 
-# Prometheus
-# ==========
-for as_dir in /share/Configuration/*/deps.d/prometheus/; do
-  if test -d "${as_dir}"; then
-    rsync -a --inplace ${as_dir}/ ${APKG_CFG_DIR}/
-  fi
-done
-
-
-# Dependencies
-# ============
-export DOCKER_RELOAD=${DOCKER_RELOAD:-0}
-export CERTBOT_RELOAD=${CERTBOT_RELOAD:-0}
-/usr/local/AppCentral/cappysan-apache/CONTROL/start-stop.sh reload
+# Certbot
+# =======
+# Deploy hook, reloads Prometheus with the renewed certificate
+/usr/local/bin/python3 ${APKG_PKG_DIR}/CONTROL/settings.py certbot-register
 
 
 # Certificate
 # ===========
-# Create a chain key just for prometheus
-# cf: start-stop.sh
-cat /usr/builtin/etc/certificate/ssl.pem \
-    /usr/builtin/etc/certificate/ssl.crt   > /usr/local/AppCentral/cappysan-prometheus/ssl.crt
-cp -f /usr/builtin/etc/certificate/ssl.key /usr/local/AppCentral/cappysan-prometheus/ssl.key
-chmod 600 /usr/local/AppCentral/cappysan-prometheus/ssl.key
-chown ${APKG_USER}:${APKG_GROUP} /usr/local/AppCentral/cappysan-prometheus/ssl.key
-
-chown -R ${APKG_USER}:${APKG_GROUP} "${STORAGE_TSDB_PATH}"
+# Copy of the default certificate of the NAS, readable by the prometheus user.
+# Rebuilt at each start and reload, so also by the certbot deploy hook.
+# The certificate and its chain: ssl.crt, then chain.crt (when present).
+as_cert=/usr/builtin/etc/certificate
+cat ${as_cert}/ssl.crt ${as_cert}/chain.crt > ${APKG_PKG_DIR}/ssl.crt 2>/dev/null
+cp -f ${as_cert}/ssl.key ${APKG_PKG_DIR}/ssl.key
+chmod 644 ${APKG_PKG_DIR}/ssl.crt
+chmod 600 ${APKG_PKG_DIR}/ssl.key
+chown ${APKG_USER}:${APKG_GROUP} ${APKG_PKG_DIR}/ssl.crt ${APKG_PKG_DIR}/ssl.key
 
 exit 0

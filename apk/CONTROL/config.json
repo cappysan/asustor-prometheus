@@ -10,9 +10,9 @@
     "maintainer": "Cappysan",
     "name": "Prometheus",
     "package": "cappysan-prometheus",
-    "version": "3.16.0-r103",
+    "version": "3.16.0-r113",
     "developer": "Cappysan",
-    "website": "https://gitlab.com/cappysan/asustor/prometheus"
+    "website": "https://asustor.cappysan.dev"
   },
   "adm-desktop": {
     "app": {
@@ -32,12 +32,6 @@
     }
   },
   "register": {
-    "share-folder": [
-      {
-        "name": "Configuration",
-        "description": "Application configuration"
-      }
-    ],
     "boot-priority": {
       "x-comment": "docker-ce start order is 65",
       "start-order": 70,

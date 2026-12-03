@@ -1,4 +1,7 @@
 ---
+# Template of the web configuration. The web configuration is written from this
+# template and the settings of the ADM application, cf: CONTROL/settings.py
+#
 # Web configuration documentation:
 #
 #   https://prometheus.io/docs/prometheus/latest/configuration/https/
@@ -113,7 +116,7 @@ http_server_config:
 # basic_auth_users:
 #   prometheus: "$2a$12$uY4zyey7KunMdv1QIF8kOudpNnixBNVifkBtB60AR1no4sKn5.xXC"
 
-# Rate limiting requests on the endpoint using a token bucket
-rate_limit:
-  interval: "1s"  # time interval between two requests, set to 0 to disable rate limiter
-  burst: 100  # and permits a burst of <int> requests.
+# Rate limiting requests on the endpoint using a token bucket. Unset by default.
+# rate_limit:
+#   interval: "1s"  # time interval between two requests, set to 0 to disable rate limiter
+#   burst: 100  # and permits a burst of <int> requests.

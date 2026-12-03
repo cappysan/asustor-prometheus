@@ -2,8 +2,11 @@
 # Prometheus configuration documentation:
 #   https://prometheus.io/docs/prometheus/latest/configuration/configuration
 #
+# Template of the configuration. The configuration is written from this
+# template and the settings of the ADM application, cf: CONTROL/settings.py
+#
 # In order to check the configuration before a restart:
-#   promtool check config /share/Configuration/prometheus/prometheus.yml
+#   promtool check config /usr/local/AppCentral/cappysan-prometheus/etc/prometheus.yml
 #
 # In order to reload, either via API or kill:
 #   curl -XPOST -sSL example.com/-/reload
@@ -12,16 +15,19 @@
 # List of all the metrics
 #   curl -sSL  https://prometheus.example.com/api/v1/label/__name__/values
 #
-global:
-  scrape_interval:     15s # Set the scrape interval to every x seconds. Default is every 1 minute.
-  evaluation_interval: 15s # Evaluate rules every x seconds. The default is every 1 minute.
-  scrape_timeout:       5s
+# The settings below are commented when they are not set, so that Prometheus
+# uses its own defaults, except retention size: 100GB by default.
+#
+# global:
+#   scrape_interval: 1m      # Default: 1m
+#   evaluation_interval: 1m  # Default: 1m
+#   scrape_timeout: 10s      # Default: 10s
 
-storage:
-  tsdb:
-    retention:
-      time: 15d
-      size: 100GB
+# storage:
+#   tsdb:
+#     retention:
+#       time: 15d   # Default: unset, no time limit since size is set
+#       size: 100GB # Default: 100GB
 
 # Alertmanager configuration
 alerting:

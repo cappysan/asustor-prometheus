@@ -8,7 +8,7 @@
 dynamic = ["dependencies"]
 
 name = "cappysan-prometheus"
-version = "3.16.0-r103"
+version = "3.16.0-r113"
 authors = [
   {name = "Julien Lecomte", email = "julien@cappysan.dev"}
 ]
@@ -24,7 +24,7 @@ Homepage = "https://gitlab.com/cappysan/asustor/prometheus"
 # Other tools
 # ------------------------------------------------------------------------------
 [tool.bumpversion]
-current_version = "3.16.0-r103"
+current_version = "3.16.0-r113"
 
 parse = """(?x)
   (?P<major>0|[1-9]\\d*)\\.
@@ -81,6 +81,17 @@ builtin = "clear,informal,rare,names"
 ignore-words = "support/codespell.exclude"
 ignore-multiline-regex = "# codespell: off\n.*# codespell: on\n"
 check-filenames = ""
+
+
+[tool.nitpick]
+style = [
+  # Ensure this project is up-to-date with template used to generate this template.
+  "https://gitlab.com/cappysan/scaffolds/asustor-template/-/raw/main/nitpick/upstream-version-check.toml",
+  #
+  "https://gitlab.com/cappysan/nitpick/-/raw/main/resources/nitpick.toml",
+  "https://gitlab.com/cappysan/nitpick/-/raw/main/resources/pre-commit.toml",
+]
+ignore_styles = []
 
 
 [tool.release]

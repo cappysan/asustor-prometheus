@@ -5,27 +5,25 @@ _AS_STRINGS = {};
 _AS_STRINGS.PROMETHEUS = {};
 _AS_STRINGS.PROMETHEUS.APP_TITLE        = 'Prometheus';
 _AS_STRINGS.PROMETHEUS.TAB_SETTINGS     = 'Settings';
+_AS_STRINGS.PROMETHEUS.TAB_GENERAL      = 'General';
 _AS_STRINGS.PROMETHEUS.TAB_PROMETHEUS   = 'Prometheus';
-_AS_STRINGS.PROMETHEUS.TAB_WEB_CONFIGURATION = 'Web configuration';
-_AS_STRINGS.PROMETHEUS.TAB_APACHE       = 'Apache';
-_AS_STRINGS.PROMETHEUS.SECTION_LINK     = 'Link';
+_AS_STRINGS.PROMETHEUS.TAB_WEB_CONFIGURATION = 'Web Configuration';
 _AS_STRINGS.PROMETHEUS.SECTION_INFORMATION  = 'Information';
 _AS_STRINGS.PROMETHEUS.SECTION_CONFIGURATION = 'Configuration';
 _AS_STRINGS.PROMETHEUS.SECTION_GLOBAL   = 'Global';
 _AS_STRINGS.PROMETHEUS.SECTION_STORAGE  = 'Storage';
-_AS_STRINGS.PROMETHEUS.SECTION_APACHE_SETTINGS = 'Settings';
 _AS_STRINGS.PROMETHEUS.LABEL_LISTEN_ADDRESS  = 'Listen address';
 _AS_STRINGS.PROMETHEUS.LABEL_TSDB_SIZE       = 'TSDB size';
-_AS_STRINGS.PROMETHEUS.LABEL_TSDB_PATH       = 'Storage path';
+_AS_STRINGS.PROMETHEUS.LABEL_STORAGE_VOLUME  = 'Storage volume';
+_AS_STRINGS.PROMETHEUS.VOLUME_DEFAULT        = '{0} (default)';
+_AS_STRINGS.PROMETHEUS.DESC_STORAGE_VOLUME   = 'Changing the volume starts with empty data: the data of the previous volume is not migrated.';
+_AS_STRINGS.PROMETHEUS.VOLUME_USAGE          = '{0} used / {1}';
 _AS_STRINGS.PROMETHEUS.LABEL_CMDLINE_APPEND  = 'Extra command line flags';
 _AS_STRINGS.PROMETHEUS.LABEL_SCRAPE_INTERVAL     = 'scrape_interval';
 _AS_STRINGS.PROMETHEUS.LABEL_EVALUATION_INTERVAL = 'evaluation_interval';
 _AS_STRINGS.PROMETHEUS.LABEL_SCRAPE_TIMEOUT      = 'scrape_timeout';
-_AS_STRINGS.PROMETHEUS.LINK_OPEN        = 'Open Prometheus web interface';
-_AS_STRINGS.PROMETHEUS.LINK_OVERRIDE_LABEL = 'URL override';
-_AS_STRINGS.PROMETHEUS.LINK_OVERRIDE_DESC  = 'This setting enables you to specify a canonical URL to quickly open the Prometheus interface. If empty, it will be calculated from other values.';
-_AS_STRINGS.PROMETHEUS.BTN_RESTART      = 'Restart';
-_AS_STRINGS.PROMETHEUS.BTN_RELOAD       = 'Reload';
+_AS_STRINGS.PROMETHEUS.ERR_DURATION              = 'Enter a duration, e.g. 1m30s';
+_AS_STRINGS.PROMETHEUS.ERR_SCRAPE_TIMEOUT        = 'scrape_timeout cannot be longer than scrape_interval';
 
 /* Web Configuration tab */
 _AS_STRINGS.PROMETHEUS.SECTION_TLS        = 'TLS';
@@ -35,16 +33,6 @@ _AS_STRINGS.PROMETHEUS.LABEL_RL_INTERVAL  = 'Interval';
 _AS_STRINGS.PROMETHEUS.HELP_RL_INTERVAL   = 'Time interval between two requests, set to 0 to disable rate limiter';
 _AS_STRINGS.PROMETHEUS.LABEL_RL_BURST     = 'Burst';
 _AS_STRINGS.PROMETHEUS.HELP_RL_BURST      = 'Permits a burst of &lt;int&gt; requests';
-
-/* Apache tab */
-_AS_STRINGS.PROMETHEUS.NOTICE_HOSTS_PERSISTENCE = '<strong>Notice:</strong> /etc/hosts entries can be configured with the cappysan-persistence package.';
-_AS_STRINGS.PROMETHEUS.NOTICE_APACHE_SITES = '<strong>Notice:</strong> Apache sites can be configured with the cappysan-apache package.';
-_AS_STRINGS.PROMETHEUS.APACHE_NOT_IMPLEMENTED = 'Apache configuration is not available. This feature requires the cappysan-apache package.';
-_AS_STRINGS.PROMETHEUS.LABEL_APACHE_HOSTNAME = 'Hostname';
-_AS_STRINGS.PROMETHEUS.LABEL_APACHE_FQDN = 'Server FQDN';
-_AS_STRINGS.PROMETHEUS.LABEL_APACHE_PLACEHOLDERS = 'Available placeholders: ${hostname}, ${domain}';
-_AS_STRINGS.PROMETHEUS.LABEL_APACHE_REDIRECT = 'HTTP redirection';
-_AS_STRINGS.PROMETHEUS.LABEL_APACHE_PROXY_TO = 'HTTPS proxy';
 
 /* Exporters tab */
 _AS_STRINGS.PROMETHEUS.TAB_EXPORTERS          = 'Exporters';
@@ -56,12 +44,21 @@ _AS_STRINGS.PROMETHEUS.LABEL_JOB_NAME         = 'Job Name';
 _AS_STRINGS.PROMETHEUS.HINT_JOB_NAME          = 'e.g. node-exporter';
 _AS_STRINGS.PROMETHEUS.ERR_JOB_NAME           = 'Use lowercase letters, digits, dashes and underscores only';
 _AS_STRINGS.PROMETHEUS.LABEL_NE_TARGET_HOST   = 'Target';
-_AS_STRINGS.PROMETHEUS.HINT_NE_TARGET_HOST    = 'hostname:port (e.g. nas.example.com:9100)';
+_AS_STRINGS.PROMETHEUS.HINT_NE_TARGET_HOST    = 'hostname:port';
 _AS_STRINGS.PROMETHEUS.ERR_TARGET_FORMAT      = 'Enter a valid target: hostname:port (no http:// prefix)';
 _AS_STRINGS.PROMETHEUS.LABEL_NE_SCHEME        = 'Scheme';
-_AS_STRINGS.PROMETHEUS.DESC_NE_SCHEME_HTTPX   = 'httpx is a placeholder for https but does not check certificate validity';
+_AS_STRINGS.PROMETHEUS.LABEL_TLS_VERIFY       = 'Verify the certificate of the destination';
+_AS_STRINGS.PROMETHEUS.SCHEME_HTTPS_NO_VERIFY = 'https (not verified)';
+_AS_STRINGS.PROMETHEUS.HEALTH_UP              = 'Up';
+_AS_STRINGS.PROMETHEUS.HEALTH_DOWN            = 'Down';
+_AS_STRINGS.PROMETHEUS.HEALTH_UNKNOWN         = 'Unknown';
 _AS_STRINGS.PROMETHEUS.BTN_ADD                = 'Add';
 _AS_STRINGS.PROMETHEUS.BTN_MODIFY             = 'Modify';
 _AS_STRINGS.PROMETHEUS.BTN_DELETE             = 'Delete';
 _AS_STRINGS.PROMETHEUS.TITLE_ADD_TARGET       = 'Add Target';
 _AS_STRINGS.PROMETHEUS.TITLE_MODIFY_TARGET    = 'Modify Target';
+
+/* Uptime */
+_AS_STRINGS.PROMETHEUS.LABEL_UPTIME      = 'Prometheus uptime:';
+_AS_STRINGS.PROMETHEUS.STATUS_DOWN       = 'Down';
+_AS_STRINGS.PROMETHEUS.STATUS_RESTARTING = 'Restarting...';

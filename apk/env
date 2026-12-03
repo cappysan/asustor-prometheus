@@ -11,6 +11,6 @@ WHAT=Prometheus
 # ====
 export APKG_USER=prometheus
 export APKG_GROUP=root
-export HOME=/share/Configuration/prometheus
+export HOME=/usr/local/AppCentral/cappysan-prometheus
 
 # vim: ft=sh

@@ -223,7 +223,10 @@ step_upload() {
   run ssh -o BatchMode=yes "root@${REMOTE}" "cd '${REMOTEDIR}/${FOLDER}' && \
     { test ! -f MD5SUMS || md5sum --check < MD5SUMS; } && md5sum *.apk *.apk.sig > MD5SUMS && \
     { test ! -f SHA512SUMS || sha512sum --check < SHA512SUMS; } && sha512sum *.apk *.apk.sig > SHA512SUMS"
+  # One-line file read by the packages to tell that an update is available
+  run ssh -o BatchMode=yes "root@${REMOTE}" "cd '${REMOTEDIR}/${FOLDER}' && echo '$(version)' > LATEST"
   echo "  view: ${DOWNLOADS_URL}/${FOLDER}/"
+  echo "  latest: ${DOWNLOADS_URL}/${FOLDER}/LATEST"
 }
 
 step_release() {

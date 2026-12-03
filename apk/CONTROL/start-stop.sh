@@ -9,22 +9,16 @@ if test -f ${APKG_PKG_DIR}/env; then
 fi
 # ------------------------------------------------------------------------------
 export PID_FILE=/var/run/prometheus.pid
-
-if test -f ${APKG_CFG_DIR}/env; then
-  . ${APKG_CFG_DIR}/env
-fi
-
-# Force defaults if values are missing
-export LISTEN_ADDRESS=${LISTEN_ADDRESS:-0.0.0.0:9090}
-export STORAGE_TSDB_PATH=${STORAGE_TSDB_PATH:-/share/Configuration/prometheus/data}
-export CONFIG_FILE=${CONFIG_FILE:-/share/Configuration/prometheus/prometheus.yml}
-export WEBCONFIG_FILE=${WEBCONFIG_FILE:-/share/Configuration/prometheus/web.yml}
+export CONFIG_FILE=${APKG_PKG_DIR}/etc/prometheus.yml
+export WEBCONFIG_FILE=${APKG_PKG_DIR}/etc/web.yml
 
 case $1 in
   start)
     logger "[${WHAT}] Starting daemon..."
     touch "${APKG_PKG_DIR}/active"
-    ./CONTROL/start-hook.sh
+    ./CONTROL/start-hook.sh || exit 1
+    # LISTEN_ADDRESS, STORAGE_TSDB_PATH, CMDLINE_APPEND, written by the start hook
+    . ${APKG_PKG_DIR}/etc/env
     start-stop-daemon -S -b -m -p ${PID_FILE} -c ${APKG_USER}:nogroup -x "${APKG_PKG_DIR}/prometheus" -- \
        --config.file=${CONFIG_FILE} --storage.tsdb.path=${STORAGE_TSDB_PATH} \
        --web.listen-address=${LISTEN_ADDRESS} \
@@ -50,7 +44,7 @@ case $1 in
     if test -f "${APKG_PKG_DIR}/active"; then
       logger "[${WHAT}] Reloading daemon..."
       if test -f ${PID_FILE}; then
-        ./CONTROL/start-hook.sh
+        ./CONTROL/start-hook.sh || exit 1
         kill -SIGHUP $(cat ${PID_FILE})
       fi
     fi
